@@ -1,0 +1,36 @@
+Proposed change to fairyfly-therm (https://github.com/ladybug-tools/fairyfly-therm),
+offered under that project's AGPL-3.0 licence. Apply from its root with
+`git apply fairyfly-therm-open-engine.patch` or `patch -p1 < ...`.
+
+--- a/fairyfly_therm/run.py	2026-12-03 13:43:48.061796700 -0600
++++ b/fairyfly_therm/run.py	2026-12-03 13:43:53.564334500 -0600
+@@ -61,6 +61,10 @@
+ def run_thmz(thmz_file, silent=False):
+     """Run a .thmz file using the THERM CLI.
+ 
++    When no THERM executable is found, the file is run with LBNL's open-source THERM
++    engine (HygroThermFEM) through the pyhygrothermfem package, if it is installed.
++    Either way the results are written into the file and a therm.log is left next to it.
++
+     Args:
+         thmz_file: Path to a THMZ file to be run using THERM CLI.
+         silent: Boolean to note whether the THERM simulation should be run silently.
+@@ -68,9 +72,15 @@
+     Returns:
+         The path to the input thmz_file with results inside of it.
+     """
+-    # check that THERM is installed on the machine
+-    assert folders.therm_exe is not None, \
+-        'No usable THERM executable was found on the machine.'
++    # without THERM, use the open-source engine
++    if folders.therm_exe is None:
++        try:
++            from pyhygrothermfem.fairyfly import run_thmz as run_open_engine
++        except ImportError:
++            raise AssertionError(
++                'No usable THERM executable was found on the machine, and the '
++                'open-source engine is not installed (pip install pyhygrothermfem).')
++        return run_open_engine(thmz_file, silent)
+     # check that the THMZ file exists
+     thmz_file = os.path.abspath(thmz_file)
+     assert os.path.isfile(thmz_file), 'No THMZ file found at {}.'.format(thmz_file)

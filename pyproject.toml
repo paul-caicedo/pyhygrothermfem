@@ -1,0 +1,53 @@
+[build-system]
+requires = ["scikit-build-core>=0.11", "pybind11>=3.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "pyhygrothermfem"
+version = "0.1.0"
+description = "Python wrapper for LBNL's open-source THERM engine (HygroThermFEM): run THERM .thmz models without the THERM application."
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24", "scipy>=1.11"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C++",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.urls]
+Homepage = "https://github.com/paul-caicedo/pyhygrothermfem"
+Issues = "https://github.com/paul-caicedo/pyhygrothermfem/issues"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+fairyfly = ["fairyfly-therm>=0.10"]
+
+[project.scripts]
+pyhygrothermfem = "pyhygrothermfem.cli:main"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.build-type = "Release"
+build-dir = "build/{wheel_tag}"
+wheel.packages = ["src/pyhygrothermfem"]
+install.components = ["python"]
+sdist.exclude = ["build", "dist", ".venv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: takes about a minute; run with --runslow"]
+
+[tool.cibuildwheel]
+build = "cp311-* cp312-* cp313-* cp314-* cp315-*"
+skip = "*-win32 *-musllinux_* *i686"
+test-requires = "pytest"
+test-command = "pytest {project}/tests -q"
+
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "13.3" }
