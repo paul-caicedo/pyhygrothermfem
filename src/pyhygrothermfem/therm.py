@@ -10,7 +10,8 @@ Two ways in:
 * the file already holds a mesh with boundary segments (THERM wrote it, or another tool
   did, as Fairyfly plans to with Rhino meshes): that mesh is solved as it is;
 * the file holds only geometry (what Fairyfly writes today): it is meshed here
-  (:mod:`pyhygrothermfem.mesher`) and refined with the error estimator, as THERM does.
+  (:mod:`pyhygrothermfem.mesher`, which needs scipy: the ``mesh`` extra) and refined
+  with the error estimator, as THERM does.
 """
 from __future__ import annotations
 

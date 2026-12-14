@@ -12,6 +12,8 @@ conforming Delaunay triangulation in Ruppert's manner:
    triangulation and no triangle crosses a material boundary);
 3. triangles that are too large or too thin are refined at their circumcentres.
 
+This module needs scipy (the ``mesh`` extra); nothing else in the package does.
+
 Each triangle takes the material of the polygon its centroid lies in. The mesh's free
 edges become the boundary segments, each with the condition of the model boundary it lies
 on. Elements are triangles, which the engine takes as quadrilaterals whose third and
@@ -22,7 +24,14 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy.spatial import Delaunay, cKDTree
+
+try:
+    from scipy.spatial import Delaunay, cKDTree
+except ImportError as exc:  # scipy is the optional "mesh" extra
+    raise ImportError(
+        'Meshing a model here needs scipy, which is not installed. Files that already '
+        'hold a mesh run without it; to mesh geometry, install the mesh extra: '
+        'pip install "pyhygrothermfem[mesh]"') from exc
 
 from .therm import (MaterialMap, Problem, _assign_tags_and_cavity_walls,
                     apply_model_conditions, mesh_to_model_mm, model_mm_to_mesh,

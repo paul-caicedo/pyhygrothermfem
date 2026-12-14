@@ -46,7 +46,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         return _run(args)
-    except (OSError, ValueError, KeyError, NotImplementedError) as exc:
+    except (OSError, ImportError, ValueError, KeyError, NotImplementedError) as exc:
         print('Error: {}'.format(exc), file=sys.stderr)
         return 1
 

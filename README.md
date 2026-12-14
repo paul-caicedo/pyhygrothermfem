@@ -8,6 +8,9 @@ own layout, so THERM, Fairyfly's `THMZResult` or any other THERM reader can open
 The code is portable C++20 and Python, with a cibuildwheel set-up for Windows, macOS and
 Linux, but so far it has only been built and tested on Windows with Python 3.15.
 
+**Status:** a working prototype that is not maintained long-term. The aim is for LBNL,
+or failing that Ladybug Tools, to take it on, so it is not published on PyPI.
+
 It follows the plan Chris Mackey set out on the Ladybug Tools forum on 24 September 2026
 for running Fairyfly without THERM 8:
 
@@ -15,23 +18,29 @@ for running Fairyfly without THERM 8:
 |---|---|
 | 1. Python wrapper around the engine | `pyhygrothermfem.MultiDomain` (pybind11 binding of the engine's model, solver, error estimator and cavity states) |
 | 2. Mesh the Fairyfly geometry for the engine (instead of THERM's proprietary Simmetrix mesher) | `pyhygrothermfem.mesher`: conforming Delaunay meshing of the THMZ polygons, refined by the engine's error estimator until THERM's target is met |
-| 3. Replace the function that runs a THMZ through THERM 8 | `pyhygrothermfem.fairyfly.run_thmz`: same arguments, same `therm.log`, same results; `contrib/fairyfly-therm-open-engine.patch` makes fairyfly-therm fall back to it when THERM is not installed |
+| 3. Replace the function that runs a THMZ through THERM 8 | `pyhygrothermfem.run_thmz`: fairyfly-therm can call it where it now calls THERM 8 (see [Fairyfly](#fairyfly)) |
 
 ## Install
 
-From the wheel on the [v0.1.0 release](https://github.com/paul-caicedo/pyhygrothermfem/releases/tag/v0.1.0)
-(Windows, 64-bit, Python 3.15):
+The core needs only numpy. It solves files that already hold a mesh (THERM's, or one you
+write yourself). Meshing geometry-only files here needs scipy, which comes with the
+`mesh` extra.
+
+From the wheel on the [v0.2.0 release](https://github.com/paul-caicedo/pyhygrothermfem/releases/tag/v0.2.0)
+(Windows, 64-bit, Python 3.15), with the mesher:
 
 ```
-pip install pyhygrothermfem-0.1.0-cp315-cp315-win_amd64.whl
+pip install "pyhygrothermfem-0.2.0-cp315-cp315-win_amd64.whl[mesh]"
 ```
+
+Leave out `[mesh]` for the numpy-only core.
 
 From source, a C++20 compiler and CMake are needed; the engine and its dependencies
 (KeffCavity, Windows-CalcEngine, LBNLCPPCommon, Eigen) are fetched at the release tag
 set in `CMakeLists.txt` (`v_1.0.80`):
 
 ```
-pip install git+https://github.com/paul-caicedo/pyhygrothermfem
+pip install "pyhygrothermfem[mesh] @ git+https://github.com/paul-caicedo/pyhygrothermfem"
 ```
 
 On Windows, `build.cmd setup` creates `.venv` and `build.cmd` builds and installs the
@@ -49,8 +58,8 @@ result.u_factor('Frame', 'Projected Y')      # W/m2-K
 
 - A file that already holds a mesh (THERM saved it after a run) is solved on that mesh.
   `remesh=True` meshes the geometry here instead.
-- A file with geometry only (as Fairyfly writes it) is meshed here and refined by the
-  engine's error estimator, using the file's mesh controls (mesh parameter, error target,
+- A file with geometry only (as Fairyfly writes it) is meshed here (this needs the `mesh`
+  extra) and refined by the engine's error estimator, using the file's mesh controls (mesh parameter, error target,
   maximum passes). `mesh_parameter`, `max_error` and `max_mesh_iterations` override them.
 - `output='other.thmz'` writes a copy and leaves the input untouched.
 
@@ -73,19 +82,10 @@ pyhygrothermfem run wall.thmz -o solved.thmz --remesh --max-error 5
 
 ### Fairyfly
 
-```python
-from pyhygrothermfem import fairyfly
-fairyfly.install()                       # fairyfly_therm.run.run_model now runs here
-```
-
-or `fairyfly.run_model(model, folder)` for one model. Both write `therm.log` with
-"Calculation complete." as THERM does, so fairyfly-therm's checks and `THMZResult` work
-unchanged. fairyfly-therm (AGPL-3.0) is not bundled or required; it is imported only
-when these functions are called.
-
-`contrib/fairyfly-therm-open-engine.patch` is the change proposed to fairyfly-therm itself
-(offered under that project's AGPL-3.0 licence): `fairyfly_therm.run.run_thmz` falls back to
-this package when no THERM executable is found.
+fairyfly-therm can call `run_thmz` where it now calls THERM 8. The results go into the
+file in THERM's layout, so its `THMZResult` reads them unchanged. That glue belongs in
+fairyfly-therm (AGPL-3.0). This package has no Fairyfly code or dependency, so it can
+stay BSD-3.
 
 ### The engine itself
 
@@ -102,19 +102,19 @@ solution = d.steady_state()
 
 ## Validation
 
-All run with HygroThermFEM v_1.0.80 (`pytest`, plus `pytest --runslow` for the jamb).
+All run with HygroThermFEM v_1.0.80 (`pytest`, plus `pytest --runslow` for the jamb; the
+meshing tests need scipy and are skipped without it).
 
 | Case | Reference | Result |
 |---|---|---|
-| ISO 10211:2017 Annex C case 1 (2D, analytical), built in Fairyfly, meshed here | 28 temperatures, ±0.1 K | all within 0.044 K |
-| ISO 10211:2017 Annex C case 2 (aluminium-framed section), built in Fairyfly, meshed here | 9 temperatures ±0.1 K; 9.5 ±0.1 W/m | within 0.06 K; 9.54 W/m |
+| ISO 10211:2017 Annex C case 1 (2D, analytical), written as a THMZ by the tests, meshed here | 28 temperatures, ±0.1 K | all within 0.049 K |
+| ISO 10211:2017 Annex C case 2 (aluminium-framed section), written as a THMZ by the tests, meshed here | 9 temperatures ±0.1 K; 9.5 ±0.1 W/m | within 0.06 K; 9.54 W/m |
 | Two-layer wall | series resistances | exact |
 | THERM sample sill, THERM's mesh | THERM 8 results | tags within 0.01 %, nodes within 0.004 K |
 | THERM sample sill, meshed here | THERM 8 results | tags within 0.6 % |
 | THERM cellular-shade sample (Radiance mode) | THERM 8 results | +0.08 %, nodes within 0.002 K |
 | THERM 8.1 mullion jamb, 69 frame cavities, THERM's 87,000-node mesh | −5.0085 W/m | −4.973 W/m (−0.71 %) |
 | Same, meshed here (3 passes, 7.1 % error estimate) | −5.0085 W/m | −4.975 W/m (−0.68 %) |
-| Fairyfly layered wall (concrete, 200 mm air, concrete) | 1D hand calculation, ISO 15099 cavity | agrees |
 
 Two of these differences come from THERM, not from this package:
 

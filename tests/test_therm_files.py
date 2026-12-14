@@ -1,5 +1,6 @@
 """THERM's own sample files (LibraryFEMTherm, BSD licence): solved here and compared with
 the results THERM stored in them."""
+import sys
 import zipfile
 
 import numpy as np
@@ -41,6 +42,7 @@ def test_sill_on_therms_mesh(sample, tmp_path):
 
 
 def test_sill_meshed_here(sample, tmp_path):
+    pytest.importorskip('scipy')
     src = sample('sample-sill.thmz')
     res = run_thmz(src, output=tmp_path / 'out.thmz', remesh=True)
     assert res.mesh_source == 'meshed here'
@@ -80,6 +82,28 @@ def test_in_place_by_default(sample):
     assert str(res.path) == str(src)
 
 
+def _without_scipy(monkeypatch):
+    """Run as if scipy (the "mesh" extra) were not installed."""
+    monkeypatch.setitem(sys.modules, 'scipy.spatial', None)
+    monkeypatch.delitem(sys.modules, 'pyhygrothermfem.mesher', raising=False)
+
+
+def test_file_mesh_needs_no_scipy(sample, tmp_path, monkeypatch):
+    _without_scipy(monkeypatch)
+    res = run_thmz(sample('sample-sill.thmz'), output=tmp_path / 'out.thmz')
+    assert res.mesh_source == 'mesh from file'
+    assert 'pyhygrothermfem.mesher' not in sys.modules
+
+
+def test_meshing_without_scipy_says_what_to_install(sample, tmp_path, monkeypatch, capsys):
+    _without_scipy(monkeypatch)
+    src = sample('sample-sill.thmz')
+    with pytest.raises(ImportError, match=r'pyhygrothermfem\[mesh\]'):
+        run_thmz(src, output=tmp_path / 'out.thmz', remesh=True)
+    assert cli_main(['run', str(src), '-o', str(tmp_path / 'cli.thmz'), '--remesh']) == 1
+    assert 'pyhygrothermfem[mesh]' in capsys.readouterr().err
+
+
 def test_cli(sample, tmp_path, capsys):
     src = sample('sample-sill.thmz')
     assert cli_main(['run', str(src), '-o', str(tmp_path / 'cli.thmz')]) == 0
@@ -102,6 +126,7 @@ def test_mullion_jamb_on_therms_mesh(sample, tmp_path):
 def test_mullion_jamb_meshed_here(sample, tmp_path):
     # 69 frame cavities, re-entrant aluminium corners: the error estimate must still reach
     # the file's 10 % target within its 5 passes, and land near THERM's -5.0085 W/m.
+    pytest.importorskip('scipy')
     src = sample('mullion-jamb-xml.thmz')
     res = run_thmz(src, output=tmp_path / 'out.thmz', remesh=True)
     assert res.error_percent <= 10.0
